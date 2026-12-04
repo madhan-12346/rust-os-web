@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: rust-web-os
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    headers:
+      - path: /*.iso
+        name: Cache-Control
+        value: public, max-age=3600
