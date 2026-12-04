@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust OS</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d10; color: #d8dee9; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #151a21; border-bottom: 1px solid #263040; }
+  header strong { margin-right: auto; }
+  button { background: #2b3a4f; color: inherit; border: 0; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #3a4e69; }
+  #stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 8px; }
+  #screen_container { background: #000; outline: 1px solid #263040; }
+  #screen_container > div { white-space: pre; font: 14px monospace; line-height: 14px; }
+  #status { padding: 6px 12px; background: #151a21; border-top: 1px solid #263040; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Rust OS (web)</strong>
+  <button id="pause">Pause</button>
+  <button id="restart">Restart</button>
+  <button id="full">Fullscreen</button>
+</header>
+<div id="stage">
+  <div id="screen_container">
+    <div></div>
+    <canvas></canvas>
+  </div>
+</div>
+<div id="status">Loading emulator…</div>
+
+<script src="v86/libv86.js"></script>
+<script>
+"use strict";
+const status = document.getElementById("status");
+let emulator = null;
+let paused = false;
+
+function boot() {
+  if (emulator) { try { emulator.destroy(); } catch (e) {} }
+  const Ctor = window.V86 || window.V86Starter;
+  if (!Ctor) { status.textContent = "Emulator failed to load (v86/libv86.js missing)."; return; }
+  emulator = new Ctor({
+    wasm_path: "v86/v86.wasm",
+    memory_size: 128 * 1024 * 1024,
+    vga_memory_size: 8 * 1024 * 1024,
+    screen_container: document.getElementById("screen_container"),
+    bios: { url: "v86/seabios.bin" },
+    vga_bios: { url: "v86/vgabios.bin" },
+    cdrom: { url: "rust-os.iso" },
+    boot_order: 0x123, // CD-ROM first
+    autostart: true,
+  });
+  emulator.add_listener("emulator-ready", () => { status.textContent = "Running. Click the screen to give it keyboard focus."; });
+  emulator.add_listener("download-progress", (e) => {
+    if (e.total) status.textContent = "Downloading " + e.file_name + " " + Math.round(100 * e.loaded / e.total) + "%";
+  });
+  paused = false;
+  document.getElementById("pause").textContent = "Pause";
+}
+
+document.getElementById("pause").onclick = (ev) => {
+  if (!emulator) return;
+  if (paused) { emulator.run(); ev.target.textContent = "Pause"; }
+  else { emulator.stop(); ev.target.textContent = "Resume"; }
+  paused = !paused;
+};
+document.getElementById("restart").onclick = boot;
+document.getElementById("full").onclick = () => document.getElementById("stage").requestFullscreen();
+window.addEventListener("load", boot);
+</script>
+</body>
+</html>
